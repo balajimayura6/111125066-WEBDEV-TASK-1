@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Chain Reaction Game</title>
+<link rel="stylesheet" href="style 1 WEBDEV 111125066.css">
+</head>
+
+<body>
+<h2 id="timer">Time Left: 05:00</h2>
+<h2 id="winner"></h2>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const rows = 6;
+const cols = 12;
+const gridEl = document.getElementById("grid");
+
+let currentPlayer = 1;
+let gameOver = false;
+let moves = 0;
+
+let timeLeft = 300;
+
+const timerEl = document.getElementById("timer");
+
+const timer = setInterval(() => {
+
+    if (gameOver) {
+        clearInterval(timer);
+        return;
+    }
+
+    timeLeft--;
+
+    let minutes = Math.floor(timeLeft / 60);
+    let seconds = timeLeft % 60;
+
+    timerEl.textContent =
+        `Time Left: ${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+
+    if (timeLeft <= 0) {
+        clearInterval(timer);
+        endGameByScore();
+    }
+
+}, 1000);
+
+
+let board = [];
+
+for (let r = 0; r < rows; r++) {
+
+    board[r] = [];
+
+    for (let c = 0; c < cols; c++) {
+
+        board[r][c] = { count: 0, owner: 0 };
+
+        const cell = document.createElement("div");
+
+        cell.classList.add("cell");
+
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+
+        cell.addEventListener("click", handleClick);
+
+        gridEl.appendChild(cell);
+    }
+}
+
+function getCapacity(r, c) {
+
+    let cap = 4;
+
+    if (r === 0 || r === rows - 1) cap--;
+
+    if (c === 0 || c === cols - 1) cap--;
+
+    return cap;
+}
+
+function handleClick(e) {
+
+    if (gameOver) return;
+
+    const r = +e.target.dataset.row;
+    const c = +e.target.dataset.col;
+
+    const cell = board[r][c];
+
+    if (cell.owner !== 0 && cell.owner !== currentPlayer) return;
+
+    addOrb(r, c, currentPlayer);
+
+    resolveExplosions();
+
+    render();
+
+    moves++;
+
+    checkWinner();
+
+    if (!gameOver) {
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+    }
+}
+
+function addOrb(r, c, player) {
+
+    const cell = board[r][c];
+
+    cell.count++;
+
+    cell.owner = player;
+}
+
+function resolveExplosions() {
+
+    let queue = [];
+
+    for (let r = 0; r < rows; r++) {
+
+        for (let c = 0; c < cols; c++) {
+
+            if (board[r][c].count >= getCapacity(r,c)) {
+
+                queue.push([r, c]);
+            }
+        }
+    }
+
+    while (queue.length > 0) {
+
+        const [r, c] = queue.shift();
+
+        const cell = board[r][c];
+
+        if (cell.count < getCapacity(r,c)) continue;
+
+        const player = cell.owner;
+
+        cell.count = 0;
+        cell.owner = 0;
+
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+
+        for (let [dr, dc] of dirs) {
+
+            let nr = r + dr;
+            let nc = c + dc;
+
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+
+                board[nr][nc].count++;
+
+                board[nr][nc].owner = player;
+
+                if (board[nr][nc].count >= getCapacity(nr,nc)) {
+
+                    queue.push([nr, nc]);
+                }
+            }
+        }
+    }
+}
+
+function render() {
+
+    const cells = document.querySelectorAll(".cell");
+
+    cells.forEach(cellEl => {
+
+        const r = +cellEl.dataset.row;
+        const c = +cellEl.dataset.col;
+
+        const cell = board[r][c];
+
+        cellEl.innerHTML = "";
+
+        cellEl.classList.remove("p1", "p2");
+
+        if (cell.count > 0) {
+
+            if (cell.owner === 1) {
+
+                cellEl.innerHTML = "❤️".repeat(cell.count);
+
+                cellEl.classList.add("p1");
+            }
+
+            else if (cell.owner === 2) {
+
+                cellEl.innerHTML = "⭐".repeat(cell.count);
+
+                cellEl.classList.add("p2");
+            }
+        }
+    });
+}
+function checkWinner() {
+
+    if (moves < 2) return;
+
+    let p1 = 0;
+    let p2 = 0;
+
+    for (let r = 0; r < rows; r++) {
+
+        for (let c = 0; c < cols; c++) {
+
+            if (board[r][c].owner === 1) p1++;
+
+            if (board[r][c].owner === 2) p2++;
+        }
+    }
+
+    if (p1 === 0) {
+
+        declareWinner("Player 2 Wins! ⭐");
+    }
+
+    else if (p2 === 0) {
+
+        declareWinner("Player 1 Wins! ❤️");
+    }
+}
+
+
+
+function endGameByScore() {
+
+    let p1 = 0;
+    let p2 = 0;
+
+    for (let r = 0; r < rows; r++) {
+
+        for (let c = 0; c < cols; c++) {
+
+            if (board[r][c].owner === 1) p1 += board[r][c].count;
+
+            if (board[r][c].owner === 2) p2 += board[r][c].count;
+        }
+    }
+
+    if (p1 > p2) {
+
+        declareWinner("Time Over! Player 1 Wins ❤️");
+    }
+    else if (p2 > p1) {
+
+        declareWinner("Time Over! Player 2 Wins ⭐");
+    }
+
+    else {
+
+        declareWinner("Time Over! It's a Draw 🤝");
+    }
+}
+function declareWinner(message) {
+
+    gameOver = true;
+
+    document.getElementById("winner").textContent = message;
+}
+</script>
+</body>
+</html>
