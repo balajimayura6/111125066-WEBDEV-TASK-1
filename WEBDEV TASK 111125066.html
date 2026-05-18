@@ -9,6 +9,10 @@
 <body>
 <h2 id="timer">Time Left: 05:00</h2>
 <h2 id="winner"></h2>
+<h2 id="p1timer">Player 1 Time: 02:30</h2>
+<h2 id="p2timer">Player 2 Time: 02:30</h2>
+<button onclick="pauseGame()">Pause</button>
+<button onclick="resumeGame()">Resume</button>
 
 <div class="grid" id="grid"></div>
 
@@ -22,36 +26,46 @@ let gameOver = false;
 let moves = 0;
 
 let timeLeft = 300;
+let p1Time = 150;
+let p2Time = 150;
 
+let paused = false;
+let timerInterval = null;
 const timerEl = document.getElementById("timer");
 
-const timer = setInterval(() => {
 
-    if (gameOver) {
-        clearInterval(timer);
-        return;
-    }
+timerInterval = setInterval(() => {
+
+    if (gameOver || paused) return;
 
     timeLeft--;
 
-    let minutes = Math.floor(timeLeft / 60);
-    let seconds = timeLeft % 60;
+    let m = Math.floor(timeLeft / 60);
+    let s = timeLeft % 60;
 
     timerEl.textContent =
-        `Time Left: ${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+        `Time Left: ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+    
+    if (currentPlayer === 1) {
+        p1Time--;
+        if (p1Time <= 0) declareWinner("Player 2 Wins! ⌛");
+    } else {
+        p2Time--;
+        if (p2Time <= 0) declareWinner("Player 1 Wins! ⌛");
+    }
+
+    updatePlayerTimers();
 
     if (timeLeft <= 0) {
-        clearInterval(timer);
         endGameByScore();
     }
 
 }, 1000);
 
-
 let board = [];
 
 for (let r = 0; r < rows; r++) {
-
     board[r] = [];
 
     for (let c = 0; c < cols; c++) {
@@ -59,9 +73,7 @@ for (let r = 0; r < rows; r++) {
         board[r][c] = { count: 0, owner: 0 };
 
         const cell = document.createElement("div");
-
         cell.classList.add("cell");
-
         cell.dataset.row = r;
         cell.dataset.col = c;
 
@@ -70,21 +82,15 @@ for (let r = 0; r < rows; r++) {
         gridEl.appendChild(cell);
     }
 }
-
 function getCapacity(r, c) {
-
     let cap = 4;
-
     if (r === 0 || r === rows - 1) cap--;
-
     if (c === 0 || c === cols - 1) cap--;
-
     return cap;
 }
 
 function handleClick(e) {
-
-    if (gameOver) return;
+    if (paused || gameOver) return;
 
     const r = +e.target.dataset.row;
     const c = +e.target.dataset.col;
@@ -113,7 +119,6 @@ function addOrb(r, c, player) {
     const cell = board[r][c];
 
     cell.count++;
-
     cell.owner = player;
 }
 
@@ -121,12 +126,10 @@ function resolveExplosions() {
 
     let queue = [];
 
+    
     for (let r = 0; r < rows; r++) {
-
         for (let c = 0; c < cols; c++) {
-
-            if (board[r][c].count >= getCapacity(r,c)) {
-
+            if (board[r][c].count >= getCapacity(r, c)) {
                 queue.push([r, c]);
             }
         }
@@ -135,13 +138,13 @@ function resolveExplosions() {
     while (queue.length > 0) {
 
         const [r, c] = queue.shift();
-
         const cell = board[r][c];
 
-        if (cell.count < getCapacity(r,c)) continue;
+        if (cell.count < getCapacity(r, c)) continue;
 
         const player = cell.owner;
 
+        
         cell.count = 0;
         cell.owner = 0;
 
@@ -158,14 +161,14 @@ function resolveExplosions() {
 
                 board[nr][nc].owner = player;
 
-                if (board[nr][nc].count >= getCapacity(nr,nc)) {
-
+                if (board[nr][nc].count >= getCapacity(nr, nc)) {
                     queue.push([nr, nc]);
                 }
             }
         }
     }
 }
+
 
 function render() {
 
@@ -179,27 +182,24 @@ function render() {
         const cell = board[r][c];
 
         cellEl.innerHTML = "";
-
         cellEl.classList.remove("p1", "p2");
 
         if (cell.count > 0) {
 
             if (cell.owner === 1) {
-
                 cellEl.innerHTML = "❤️".repeat(cell.count);
-
                 cellEl.classList.add("p1");
             }
 
             else if (cell.owner === 2) {
-
                 cellEl.innerHTML = "⭐".repeat(cell.count);
-
                 cellEl.classList.add("p2");
             }
         }
     });
 }
+
+
 function checkWinner() {
 
     if (moves < 2) return;
@@ -208,26 +208,16 @@ function checkWinner() {
     let p2 = 0;
 
     for (let r = 0; r < rows; r++) {
-
         for (let c = 0; c < cols; c++) {
 
             if (board[r][c].owner === 1) p1++;
-
             if (board[r][c].owner === 2) p2++;
         }
     }
 
-    if (p1 === 0) {
-
-        declareWinner("Player 2 Wins! ⭐");
-    }
-
-    else if (p2 === 0) {
-
-        declareWinner("Player 1 Wins! ❤️");
-    }
+    if (p1 === 0) declareWinner("Player 2 Wins! ⭐");
+    else if (p2 === 0) declareWinner("Player 1 Wins! ❤️");
 }
-
 
 
 function endGameByScore() {
@@ -236,35 +226,45 @@ function endGameByScore() {
     let p2 = 0;
 
     for (let r = 0; r < rows; r++) {
-
         for (let c = 0; c < cols; c++) {
 
             if (board[r][c].owner === 1) p1 += board[r][c].count;
-
             if (board[r][c].owner === 2) p2 += board[r][c].count;
         }
     }
 
-    if (p1 > p2) {
-
-        declareWinner("Time Over! Player 1 Wins ❤️");
-    }
-    else if (p2 > p1) {
-
-        declareWinner("Time Over! Player 2 Wins ⭐");
-    }
-
-    else {
-
-        declareWinner("Time Over! It's a Draw 🤝");
-    }
+    if (p1 > p2) declareWinner("Time Over! Player 1 Wins ❤️");
+    else if (p2 > p1) declareWinner("Time Over! Player 2 Wins ⭐");
+    else declareWinner("Time Over! Draw 🤝");
 }
-function declareWinner(message) {
+
+function declareWinner(msg) {
 
     gameOver = true;
-
-    document.getElementById("winner").textContent = message;
+    document.getElementById("winner").textContent = msg;
 }
+function updatePlayerTimers() {
+
+    const p1m = Math.floor(p1Time / 60);
+    const p1s = p1Time % 60;
+
+    const p2m = Math.floor(p2Time / 60);
+    const p2s = p2Time % 60;
+
+    document.getElementById("p1timer").textContent =
+        `Player 1 Time: ${String(p1m).padStart(2,'0')}:${String(p1s).padStart(2,'0')}`;
+
+    document.getElementById("p2timer").textContent =
+        `Player 2 Time: ${String(p2m).padStart(2,'0')}:${String(p2s).padStart(2,'0')}`;
+}
+function pauseGame() {
+    paused = true;
+}
+
+function resumeGame() {
+    paused = false;
+}
+
 </script>
 </body>
 </html>
